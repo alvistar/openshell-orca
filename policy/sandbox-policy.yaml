@@ -1,7 +1,9 @@
 # Reference sandbox policy for an Orca bot. Everything not listed is denied.
 # Network access to Anthropic and OpenAI comes from the attached providers
-# (providers/*.yaml), not from this file. Filesystem rules apply only when the
-# sandbox is created: changing them means recreating the sandbox.
+# (providers/*.yaml), not from this file; Orca Cloud is the one destination
+# listed here. Filesystem rules apply only when the sandbox is created:
+# changing them means recreating the sandbox. A running sandbox takes a new
+# network rule with `openshell policy update`.
 version: 1
 
 filesystem_policy:
@@ -19,3 +21,22 @@ landlock:
 process:
   run_as_user: "1500"
   run_as_group: "1500"
+
+network_policies:
+  # Orca Cloud: sign-in and token refresh (login.onorca.dev), and the connector
+  # (connector.orca.dev): the held poll that brings webhook calls, Slack, GitHub
+  # and Linear events to the bots. Without it Orca shows "Couldn't reach Orca
+  # Cloud" and the server stays signed out.
+  # The binary is the Node bundled with Orca server: orca-ide is a shell script
+  # that execs it, and OpenShell matches the real executable. Its folder name
+  # carries a hash that changes with each Orca release, hence the glob. Agents
+  # the server starts inherit the rule, for these two hosts only.
+  orca_cloud:
+    name: orca_cloud
+    endpoints:
+      - host: connector.orca.dev
+        port: 443
+      - host: login.onorca.dev
+        port: 443
+    binaries:
+      - path: /opt/orca-server/runtimes/*/bin/node
